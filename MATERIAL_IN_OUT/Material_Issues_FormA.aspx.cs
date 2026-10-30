@@ -955,7 +955,16 @@ namespace MATERIAL_IN_OUT
 
                         if (dt.Rows[i][5].ToString() != "")   //5.STprice_ ???
                         {
+                            //string material123 = dt.Rows[i][1].ToString().Trim();
+                            //if (material123 == "PNKF1122YB2K108/V2")
+                            //{
 
+                            //}
+
+                            //if (material123 == "PUUA1015ZA/V1")
+                            //{
+
+                            //}
                             decimal STprice2 = decimal.Parse(dt.Rows[i][5].ToString().Trim());
                             STprice_ = (decimal)Math.Round((STprice2), 5);
                         }
@@ -4104,7 +4113,7 @@ namespace MATERIAL_IN_OUT
                     {
                         string material = dt_ReportAll.Rows[i]["Material"].ToString();
                         //test
-                        if (material == "ZK4S112C")
+                        if (material == "LSF500X1500B")
                         {
 
                         }
