@@ -327,7 +327,9 @@
                 <div class="panel-body">
                     <a class="btn btn-success compose-btn btn-block m-b-md" style="background-color: #004B8D; border-color: #004B8D; color: #fff;">Control Request Issue</a>
 
-                    <asp:TreeView ID="treeRQ_InMaterial" runat="server" ForeColor="Blue" OnSelectedNodeChanged="treeRQ_InMaterial_SelectedNodeChanged">
+                    <asp:TreeView ID="treeRQ_InMaterial" runat="server" ForeColor="Blue" 
+                        ShowCheckBoxes="Leaf"
+                        OnSelectedNodeChanged="treeRQ_InMaterial_SelectedNodeChanged">
                     </asp:TreeView>
 
                     <asp:TreeView ID="treeRQ_OutMateial" ForeColor="#000066" runat="server" OnSelectedNodeChanged="treeRQ_OutMateial_SelectedNodeChanged">

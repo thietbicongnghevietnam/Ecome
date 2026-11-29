@@ -1,3 +1,15 @@
 2026-04-27 10:11:57 | RQ=RQB-PUR-1225-1 | Gửi mail OK → nhuminh.nguyen@vn.panasonic.com
 2026-04-28 14:34:37 | RQ=RQB-PUS-0426-4 | Gui mail OK → vanhuong.nguyen@vn.panasonic.com
 2026-04-28 14:34:37 | RQ=RQB-PUS-0426-4 | Gui mail OK → nhuminh.nguyen@vn.panasonic.com
+2026-11-29 08:49:59 | RQ=RQA-HR-GA-1225-3 | dtNextMail_A tra ve 0 dong → không có ai nhận mail
+2026-11-29 08:50:34 | RQ=RQA-HR-GA-1225-4 | dtNextMail_A tra ve 0 dong → không có ai nhận mail
+2026-11-29 09:01:33 | RQ=RQA-IT-1225-2 | dtNextMail_A tra ve 0 dong → không có ai nhận mail
+2026-11-29 09:15:07 | RQ=RQB-PUR-1225-2 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 09:37:24 | RQ=RQB-PUR-1225-1 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 09:38:38 | RQ=RQA-PUR-1225-1 | dtNextMail_A tra ve 0 dong → không có ai nhận mail
+2026-11-29 10:15:25 | RQ=RQB-PUR-0126-3 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 10:15:25 | RQ=RQB-PUR-0326-4 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 10:35:27 | RQ=RQB-PUR-0126-3 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 10:35:27 | RQ=RQB-PUR-0326-4 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 10:35:28 | RQ=RQB-PUR-1225-1 | dtNextMail_B tra ve 0 dong → không có ai nhận mail
+2026-11-29 10:35:28 | RQ=RQB-PUR-1225-2 | dtNextMail_B tra ve 0 dong → không có ai nhận mail

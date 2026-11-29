@@ -1,0 +1,122 @@
+1. .aspx: bật checkbox cho TreeView
+<asp:TreeView ID="treeRQ_InMaterial" runat="server" ForeColor="Blue"
+    ShowCheckBoxes="Leaf"
+    OnSelectedNodeChanged="treeRQ_InMaterial_SelectedNodeChanged">
+</asp:TreeView>
+
+2. .cs: chỉ hiện checkbox ở "List RQ Not Approve"
+Trong Load_Treeview_Management():
+// node gốc: tắt checkbox
+TreeNode treeNodes = new TreeNode { Text = "Management RQ Issue Dept", ShowCheckBox = false };
+
+
+// List RQ Not Approve
+TreeNode treeChild1 = new TreeNode { Text = "List RQ Not Approve" };
+...
+TreeNode treeChild3 = new TreeNode
+{
+    Text = table_Tree1.Rows[i]["RequestNo"].ToString(),
+    ShowCheckBox = true          // chỉ node này có checkbox
+};
+
+// List RQ Approved: tắt checkbox
+TreeNode treeChild4 = new TreeNode
+{
+    Text = table_Tree2.Rows[i]["RequestNo"].ToString(),
+    ShowCheckBox = false
+};
+
+*****Làm tương tự trong Load_TreeView_Search (node treeNodes và treeChild3 của InMaterial).
+
+
+3. .cs: hàm lấy danh sách RQ đã tick và hàm duyệt từng RQ
+// Lấy các RQ được tick trong "List RQ Not Approve"
+private List<string> GetCheckedRQ()
+{
+    var list = new List<string>();
+    foreach (TreeNode node in treeRQ_InMaterial.CheckedNodes)
+    {
+        if (node.Parent != null && node.Parent.Text == "List RQ Not Approve")
+            list.Add(node.Value.Trim());
+    }
+    return list.Distinct().ToList();
+}
+
+// Duyệt 1 RQ theo level ACC. Trả về: "OK" / "SKIP: lý do" / "NG: lý do"
+private string ApproveACC_OneRQ(string rq, string roleApproved)
+{
+    DataTable dtStatus = DataConn.StoreFillDS("SP_Issue_Material_CheckStatus", CommandType.StoredProcedure, rq);
+    if (dtStatus.Rows.Count <= 0) return "NG: khong co thong tin";
+
+    string Issue_GM = dtStatus.Rows[0]["StatusGM_Issue"].ToString();
+    string ACC_Check = dtStatus.Rows[0]["StatusACC_Check"].ToString();
+    string ACC_MGR = dtStatus.Rows[0]["StatusACC_MGR"].ToString();
+    string ACC_GM = dtStatus.Rows[0]["StatusACC_GM"].ToString();
+
+    int level = int.Parse(roleApproved);
+    bool canApprove = false;
+    if (level == 1) canApprove = Issue_GM == "OK" && string.IsNullOrEmpty(ACC_Check);
+    else if (level == 2) canApprove = ACC_Check == "OK" && string.IsNullOrEmpty(ACC_MGR);
+    else if (level == 3) canApprove = ACC_MGR == "OK" && string.IsNullOrEmpty(ACC_GM);
+
+    if (!canApprove) return "SKIP: chua den buoc hoac da duyet";
+
+    int row = DataConn.ExecuteStore("SP_Issue_Material_Approved", CommandType.StoredProcedure,
+        Session["UserName"], rq, "ACC-CHECK", roleApproved);
+    if (row != 0) return "NG: loi khi duyet";
+
+    // SendEmail_Next dùng hdfStock.Value => gán Sloc của RQ này trước khi gửi mail
+    DataTable dtRQ = DataConn.FillStore("SP_Issue_Material_Search", CommandType.StoredProcedure, rq);
+    if (dtRQ.Rows.Count > 0) hdfStock.Value = dtRQ.Rows[0]["Sloc"].ToString();
+
+    string subject = " [Issue Out] - Request Approval for " + rq;
+    SendEmail_Next(rq, Session["UserName"].ToString(), Public_Dept, hdfStock.Value,
+        "ACC-CHECK", roleApproved, "", "", subject, txt_Comment.Value);
+    return "OK";
+}
+
+4. .cs: gọi trong bttApproved_Click
+
+protected void bttApproved_Click(object sender, EventArgs e)
+{
+    string Request_NO = "";
+    Public_Dept = Session["CostCenter"].ToString().Trim();
+
+    // ===== MULTI APPROVE cho ACC-CHECK =====
+    if (Session["Role_Dept"].ToString().Trim() == "ACC-CHECK")
+    {
+        List<string> listRQ = GetCheckedRQ();
+        if (listRQ.Count > 0)
+        {
+            hdfControlACC.Value = "ACC-CHECK";
+            string roleApproved = Session["Role_Aproved_Dept"].ToString().Trim();
+
+            int ok = 0, skip = 0, ng = 0;
+            var detail = new System.Text.StringBuilder();
+            foreach (string rq in listRQ)
+            {
+                string result;
+                try { result = ApproveACC_OneRQ(rq, roleApproved); }
+                catch (Exception ex) { result = "NG: " + ex.Message; }
+
+                if (result == "OK") ok++;
+                else if (result.StartsWith("SKIP")) { skip++; detail.Append(rq + " (" + result + "); "); }
+                else { ng++; detail.Append(rq + " (" + result + "); "); }
+            }
+
+            // Load lại tree (các RQ đã duyệt xong sẽ chuyển list, checkbox được reset)
+            Load_Treeview_Management();
+            Search(listRQ[0], roleApproved, "ACC-CHECK");
+            LoadButton_IN(listRQ[0], roleApproved, "ACC-CHECK");
+
+            string msg = "Success: " + ok + " | Skip: " + skip + " | NG: " + ng;
+            if (detail.Length > 0) msg += " -> " + detail.ToString().Replace("'", " ");
+            string type = (ng > 0) ? "error" : (ok > 0 ? "success" : "warning");
+            Page.ClientScript.RegisterStartupScript(Page.GetType(), "Message",
+                "toastr." + type + "('" + msg + "');", true);
+            return;   // không chạy tiếp luồng 1 RQ cũ
+        }
+    }
+    // ===== HẾT MULTI APPROVE =====
+
+    // ... code cũ giữ nguyên bên dưới ...

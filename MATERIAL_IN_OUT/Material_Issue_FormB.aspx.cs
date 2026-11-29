@@ -4,20 +4,19 @@ using DocumentFormat.OpenXml.VariantTypes;
 using MATERIAL_IN_OUT.AppCode;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.Rendering;
+using OfficeOpenXml;
 using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Data.OleDb;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Mail;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-
-using OfficeOpenXml;
 using System.Windows;
-using System.Linq;
-using System.Data.OleDb;
-
-using System.Globalization;
 
 namespace MATERIAL_IN_OUT
 {
@@ -136,7 +135,8 @@ namespace MATERIAL_IN_OUT
             {
                 TreeNode treeNodes = new TreeNode
                 {
-                    Text = "Management RQ Issue Dept"
+                    Text = "Management RQ Issue Dept",
+                    ShowCheckBox = false
                 };
 
                 treeRQ_InMaterial.Nodes.Add(treeNodes);
@@ -151,7 +151,8 @@ namespace MATERIAL_IN_OUT
                     treeNodes.ChildNodes.Add(treeChild1);
                     TreeNode treeChild3 = new TreeNode
                     {
-                        Text = RQ.ToString()
+                        Text = RQ.ToString(),
+                        ShowCheckBox = true          // chỉ node này có checkbox //2*
                     };
                     treeChild1.ChildNodes.Add(treeChild3);
 
@@ -560,7 +561,44 @@ namespace MATERIAL_IN_OUT
             string Request_NO = "";
             //string Request_NO = "RQB-PUR-0822-30";
             Public_Dept = Session["CostCenter"].ToString().Trim();
-            
+
+            // ===== MULTI APPROVE cho ACC-CHECK =====
+            if (Session["Role_Dept"].ToString().Trim() == "ACC-CHECK")
+            {
+                List<string> listRQ = GetCheckedRQ();
+                if (listRQ.Count > 0)
+                {
+                    hdfControlACC.Value = "ACC-CHECK";
+                    string roleApproved = Session["Role_Aproved_Dept"].ToString().Trim();
+
+                    int ok = 0, skip = 0, ng = 0;
+                    var detail = new System.Text.StringBuilder();
+                    foreach (string rq in listRQ)
+                    {
+                        string result;
+                        try { result = ApproveACC_OneRQ(rq, roleApproved); }
+                        catch (Exception ex) { result = "NG: " + ex.Message; }
+
+                        if (result == "OK") ok++;
+                        else if (result.StartsWith("SKIP")) { skip++; detail.Append(rq + " (" + result + "); "); }
+                        else { ng++; detail.Append(rq + " (" + result + "); "); }
+                    }
+
+                    // Load lại tree (các RQ đã duyệt xong sẽ chuyển list, checkbox được reset)
+                    Load_Treeview_Management();
+                    Search(listRQ[0], roleApproved, "ACC-CHECK");
+                    LoadButton_IN(listRQ[0], roleApproved, "ACC-CHECK");
+
+                    string msg = "Success: " + ok + " | Skip: " + skip + " | NG: " + ng;
+                    if (detail.Length > 0) msg += " -> " + detail.ToString().Replace("'", " ");
+                    string type = (ng > 0) ? "error" : (ok > 0 ? "success" : "warning");
+                    Page.ClientScript.RegisterStartupScript(Page.GetType(), "Message",
+                        "toastr." + type + "('" + msg + "');", true);
+                    return;   // không chạy tiếp luồng 1 RQ cũ
+                }
+            }
+            // ===== HẾT MULTI APPROVE =====
+
             ///////////////////////////////1. Lấy thông tin RQ cua Make RQ va STORE///////////////////////////////
             if (hdfControlRQ.Value.ToString().Trim() == "RQ" && Session["Role_Dept"].ToString().Trim() == "RQ")
             {
@@ -1850,7 +1888,8 @@ namespace MATERIAL_IN_OUT
             Public_Dept = Session["CostCenter"].ToString().Trim();
             TreeNode treeNodes = new TreeNode
             {
-                Text = "Management RQ Issue Dept"
+                Text = "Management RQ Issue Dept",
+                ShowCheckBox = false  //2*
             };
 
             treeRQ_InMaterial.Nodes.Add(treeNodes);
@@ -1873,7 +1912,8 @@ namespace MATERIAL_IN_OUT
                 {
                     TreeNode treeChild3 = new TreeNode
                     {
-                        Text = table_Tree1.Rows[i]["RequestNo"].ToString()
+                        Text = table_Tree1.Rows[i]["RequestNo"].ToString(),
+                        ShowCheckBox = true          // chỉ node này có checkbox //2*
                     };
                     treeChild1.ChildNodes.Add(treeChild3);
                 }
@@ -1893,7 +1933,8 @@ namespace MATERIAL_IN_OUT
                 {
                     TreeNode treeChild4 = new TreeNode
                     {
-                        Text = table_Tree2.Rows[i]["RequestNo"].ToString()
+                        Text = table_Tree2.Rows[i]["RequestNo"].ToString(),
+                        ShowCheckBox = false    //2*
                     };
                     treeChild2.ChildNodes.Add(treeChild4);
                     // Search(table_Tree2.Rows[i]["RequestNo"].ToString());
@@ -1968,7 +2009,52 @@ namespace MATERIAL_IN_OUT
             }
 
         }
-   
+
+        // Lấy các RQ được tick trong "List RQ Not Approve"
+        private List<string> GetCheckedRQ()
+        {
+            var list = new List<string>();
+            foreach (TreeNode node in treeRQ_InMaterial.CheckedNodes)
+            {
+                if (node.Parent != null && node.Parent.Text == "List RQ Not Approve")
+                    list.Add(node.Value.Trim());
+            }
+            return list.Distinct().ToList();
+        }
+
+        // Duyệt 1 RQ theo level ACC. Trả về: "OK" / "SKIP: lý do" / "NG: lý do"
+        private string ApproveACC_OneRQ(string rq, string roleApproved)
+        {
+            DataTable dtStatus = DataConn.StoreFillDS("SP_Issue_Material_CheckStatus_B", CommandType.StoredProcedure, rq);
+            if (dtStatus.Rows.Count <= 0) return "NG: khong co thong tin";
+
+            string Issue_GM = dtStatus.Rows[0]["StatusGM_Issue"].ToString();
+            string ACC_Check = dtStatus.Rows[0]["StatusACC_Check"].ToString();
+            string ACC_MGR = dtStatus.Rows[0]["StatusACC_MGR"].ToString();
+            string ACC_GM = dtStatus.Rows[0]["StatusACC_GM"].ToString();
+
+            int level = int.Parse(roleApproved);
+            bool canApprove = false;
+            if (level == 1) canApprove = Issue_GM == "OK" && string.IsNullOrEmpty(ACC_Check);
+            else if (level == 2) canApprove = ACC_Check == "OK" && string.IsNullOrEmpty(ACC_MGR);
+            else if (level == 3) canApprove = ACC_MGR == "OK" && string.IsNullOrEmpty(ACC_GM);
+
+            if (!canApprove) return "SKIP: chua den buoc hoac da duyet";
+
+            int row = DataConn.ExecuteStore("SP_Issue_Material_Approved_B", CommandType.StoredProcedure,
+                Session["UserName"], rq, "ACC-CHECK", roleApproved);
+            if (row != 0) return "NG: loi khi duyet";
+
+            // SendEmail_Next dùng hdfStock.Value => gán Sloc của RQ này trước khi gửi mail
+            DataTable dtRQ = DataConn.FillStore("SP_Issue_Material_Search_B", CommandType.StoredProcedure, rq);
+            if (dtRQ.Rows.Count > 0) hdfStock.Value = dtRQ.Rows[0]["Sloc"].ToString();
+
+            string subject = " [Issue Out] - Request Approval for " + rq;
+            SendEmail_Next(rq, Session["UserName"].ToString(), Public_Dept, hdfStock.Value,
+                "ACC-CHECK", roleApproved, "", "", subject, txt_Comment.Value);
+            return "OK";
+        }
+
         public void Search(string RQ, string RoleAproved, string RoleDept)
         {
             Public_Dept = Session["CostCenter"].ToString().Trim();
